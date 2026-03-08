@@ -1,0 +1,136 @@
+# Ollama LLM Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: ollama
+spec:
+  replicas: 1  # Single replica for GPU resource management
+  selector:
+    matchLabels:
+      app: docu-brain
+      component: ollama
+  template:
+    metadata:
+      labels:
+        app: docu-brain
+        component: ollama
+    spec:
+      # Node selector for GPU nodes
+      nodeSelector:
+        nvidia-gpu: "true"  # Match GPU node label from Terraform
+      
+      # Toleration for GPU taint
+      tolerations:
+      - key: "nvidia.com/gpu"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+      
+      initContainers:
+      # Init container to pull models
+      - name: model-downloader
+        image: ollama/ollama:latest
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            echo "Pulling llama3 model..."
+            ollama pull llama3
+            echo "Pulling nomic-embed-text model..."
+            ollama pull nomic-embed-text
+            echo "Models downloaded successfully"
+        volumeMounts:
+        - name: ollama-models
+          mountPath: /root/.ollama
+        env:
+        - name: OLLAMA_HOST
+          value: "127.0.0.1:11434"
+      
+      containers:
+      - name: ollama
+        image: ollama/ollama:latest
+        ports:
+        - containerPort: 11434
+          name: http
+          protocol: TCP
+        
+        envFrom:
+        - configMapRef:
+            name: ollama-config
+        
+        volumeMounts:
+        - name: ollama-models
+          mountPath: /root/.ollama
+        
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2000m"
+            nvidia.com/gpu: 1  # Request 1 GPU
+          limits:
+            memory: "8Gi"
+            cpu: "4000m"
+            nvidia.com/gpu: 1  # Limit to 1 GPU
+        
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ollama list || exit 1"
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ollama list | grep -q llama3 && ollama list | grep -q nomic-embed-text"
+          initialDelaySeconds: 90
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 5
+      
+      volumes:
+      - name: ollama-models
+        persistentVolumeClaim:
+          claimName: ollama-models
+      
+      # Affinity to ensure only one Ollama pod per node (GPU resource)
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: component
+                operator: In
+                values:
+                - ollama
+            topologyKey: kubernetes.io/hostname
+            
+---
+# Ollama Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-service
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: ollama
+spec:
+  type: ClusterIP
+  selector:
+    app: docu-brain
+    component: ollama
+  ports:
+  - name: http
+    port: 11434
+    targetPort: 11434
+    protocol: TCP

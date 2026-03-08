@@ -1,0 +1,108 @@
+services:
+  # Qdrant Vector Database
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: docu-brain-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./data/qdrant_storage:/qdrant/storage
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c 'cat < /dev/null > /dev/tcp/localhost/6333' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - docu-brain-network
+
+  # Ollama LLM Engine
+  ollama:
+    image: ollama/ollama:latest
+    container_name: docu-brain-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./data/ollama_models:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - docu-brain-network
+    # GPU support enabled
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Model Initialization Service
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: docu-brain-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command: >
+      -c "
+      echo 'Waiting for Ollama to be ready...';
+      sleep 5;
+      echo 'Pulling llama3 model...';
+      ollama pull llama3;
+      echo 'Pulling nomic-embed-text model...';
+      ollama pull nomic-embed-text;
+      echo 'All models pulled successfully!';
+      "
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    networks:
+      - docu-brain-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: docu-brain-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_BASE_URL=http://ollama:11434
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - docu-brain-network
+
+networks:
+  docu-brain-network:
+    driver: bridge
+
+volumes:
+  qdrant_storage:
+  ollama_models:

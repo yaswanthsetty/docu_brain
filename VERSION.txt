@@ -1,0 +1,4 @@
+# Version file for Docu-Brain
+# Update this file when creating new releases
+
+VERSION=1.0.0

@@ -1,0 +1,32 @@
+# Example terraform.tfvars file for development environment
+# Copy this file and customize for your environment
+
+# AWS Configuration
+aws_region  = "us-east-1"
+environment = "dev"
+
+# Project Configuration
+project_name = "docu-brain"
+
+# VPC Configuration
+vpc_cidr                 = "10.0.0.0/16"
+availability_zones_count = 2
+
+# EKS Configuration
+eks_cluster_version     = "1.28"
+eks_node_instance_types = ["t3.medium"]
+eks_node_desired_size   = 2
+eks_node_min_size       = 1
+eks_node_max_size       = 4
+
+# GPU Configuration (for Ollama)
+enable_gpu_nodes       = false  # Set to true for GPU support
+gpu_node_instance_type = "g4dn.xlarge"
+gpu_node_desired_size  = 1
+
+# Additional Tags
+tags = {
+  Owner       = "platform-team"
+  CostCenter  = "engineering"
+  Compliance  = "none"
+}

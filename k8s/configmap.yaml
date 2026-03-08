@@ -1,0 +1,43 @@
+# ConfigMap for Docu-Brain Backend
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: docu-brain-backend-config
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: backend
+data:
+  QDRANT_URL: "http://qdrant-service:6333"
+  OLLAMA_BASE_URL: "http://ollama-service:11434"
+  COLLECTION_NAME: "documents"
+  CHUNK_SIZE: "1000"
+  CHUNK_OVERLAP: "200"
+  
+---
+# ConfigMap for Ollama
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ollama-config
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: ollama
+data:
+  OLLAMA_HOST: "0.0.0.0:11434"
+  OLLAMA_ORIGINS: "*"
+  
+---
+# ConfigMap for Qdrant
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qdrant-config
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: qdrant
+data:
+  # Qdrant configuration can be added here
+  # For now, using default configuration

@@ -1,0 +1,34 @@
+# PersistentVolumeClaim for Qdrant data
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qdrant-storage
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: qdrant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp3  # AWS EBS gp3
+  resources:
+    requests:
+      storage: 50Gi
+      
+---
+# PersistentVolumeClaim for Ollama models
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models
+  namespace: docu-brain
+  labels:
+    app: docu-brain
+    component: ollama
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp3  # AWS EBS gp3
+  resources:
+    requests:
+      storage: 30Gi  # Space for llama3 (4.7GB) + nomic-embed-text (274MB) + headroom

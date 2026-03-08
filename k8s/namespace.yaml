@@ -1,0 +1,8 @@
+# Namespace for Docu-Brain application
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: docu-brain
+  labels:
+    name: docu-brain
+    environment: production
